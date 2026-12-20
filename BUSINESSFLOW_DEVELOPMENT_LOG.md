@@ -7,6 +7,7 @@
 **Architecture:** Monorepository, feature-based modular architecture.
 
 **Backend technology:**
+
 - Node.js
 - Express.js
 - TypeScript
@@ -28,6 +29,7 @@
 We follow feature-based modular architecture.
 
 Each feature module contains:
+
 - Router
 - Controller
 - Service
@@ -77,11 +79,11 @@ Each feature module contains:
 
 ### Token configuration
 
-| Token | Expiration | Purpose |
-|---|---|---|
-| Access token | 15 minutes | Access protected APIs |
-| Refresh token | Up to 7 days | Obtain replacement tokens |
-| Absolute session | 30 days | Limit the overall login session |
+| Token            | Expiration   | Purpose                         |
+| ---------------- | ------------ | ------------------------------- |
+| Access token     | 15 minutes   | Access protected APIs           |
+| Refresh token    | Up to 7 days | Obtain replacement tokens       |
+| Absolute session | 30 days      | Limit the overall login session |
 
 ### Authentication middleware
 
@@ -112,14 +114,55 @@ Created `/auth/profile` to test access-token authentication.
 
 Old refresh tokens are rejected when reused.
 
+### Logout API
+
+**Status:** Implemented and tested successfully.
+
+**Endpoint:** `POST /auth/logout`
+
+**Request body:**
+
+```json
+{
+  "refreshToken": "<refresh-token>"
+}
+```
+
+**Implementation flow:**
+
+1. Zod validates the refresh token in the request body.
+2. Controller receives the validated refresh token.
+3. Service verifies the refresh JWT using `verifyRefreshToken()`.
+4. Generates the SHA-256 hash using `hashRefreshToken()`.
+5. Finds the matching refresh-token record in PostgreSQL.
+6. Checks token ownership, revocation status, token expiry, and session expiry.
+7. Updates `revokedAt` with the current timestamp using Prisma.
+8. Returns a successful logout response.
+
+**Database behavior:**
+
+- Revoked refresh-token records are retained rather than deleted.
+- `revokedAt` stores the logout timestamp.
+- Previously revoked or expired tokens are rejected.
+
+**Testing results:**
+
+- Logout with a valid refresh token: Successful.
+- Database `revokedAt` update: Verified.
+- Reusing the same revoked refresh token: Rejected.
+- Response message: `Logged out successfully`.
+
+**Security note:**
+Revoking a refresh token does not immediately invalidate an already-issued access token. Under the current stateless authentication middleware, the access token remains usable until its 15-minute expiry.
+
 ## 4. Important Utilities and Dependencies
 
-| Utility | Responsibility |
-|---|---|
-| `password.ts` | Argon2 password hashing and verification |
-| `token.ts` | JWT generation, verification and refresh-token hashing |
-| `session.ts` | Session and refresh-token expiry calculations |
-| `response.ts` | Consistent API response structures |
+| Utility       | Responsibility                                         |
+| ------------- | ------------------------------------------------------ |
+| `password.ts` | Argon2 password hashing and verification               |
+| `token.ts`    | JWT generation, verification and refresh-token hashing |
+| `session.ts`  | Session and refresh-token expiry calculations          |
+| `response.ts` | Consistent API response structures                     |
 
 ## 5. Database
 
@@ -130,6 +173,7 @@ Stores user identity, email, hashed password, role, and timestamps.
 ### RefreshToken model
 
 Stores:
+
 - Token hash
 - User relationship
 - Token expiry
@@ -141,7 +185,6 @@ The raw refresh token is not stored in PostgreSQL.
 
 ## 6. Remaining Authentication Work
 
-- Implement logout endpoint.
 - Improve centralized error handling.
 - Add automated authentication tests.
 - Review refresh-token reuse and session security.
