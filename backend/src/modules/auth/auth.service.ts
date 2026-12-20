@@ -181,3 +181,32 @@ export const refreshUserToken = async (refreshToken: string) => {
     refreshToken: newRefreshToken,
   };
 };
+
+
+export const logoutUser = async (refreshToken: string) => {
+  const { userId } = await verifyRefreshToken(refreshToken)
+  const tokenHash = hashRefreshToken(refreshToken)
+
+  const existingToken = await prisma.refreshToken.findUnique({ where: { tokenHash } })
+  if (!existingToken || existingToken.userId !== userId) {
+    throw new Error("Invalid refresh token")
+  }
+
+  const now = new Date()
+  if (existingToken.revokedAt ||
+    existingToken.expiresAt <= now ||
+    existingToken.sessionExpiresAt <= now) {
+    throw new Error("Refresh session expired or revoked")
+  }
+
+  await prisma.refreshToken.update({
+    where: {
+      id: existingToken.id,
+    },
+    data: {
+      revokedAt: now
+    }
+  })
+
+
+}
