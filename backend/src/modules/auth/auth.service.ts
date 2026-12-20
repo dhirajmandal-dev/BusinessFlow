@@ -1,6 +1,8 @@
 import { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../shared/database/prisma.js";
-import { hashPassword } from "../../shared/utils/password.js";
+import { getSessionExpiry } from "../../shared/utils/session.js";
+import { hashPassword, verifyPassword } from "../../shared/utils/password.js";
+import { generateAccessToken, generateRefreshToken, hashRefreshToken, verifyRefreshToken } from "../../shared/utils/token.js";
 
 export const registerUser = async (
   name: string,
@@ -8,7 +10,7 @@ export const registerUser = async (
   password: string
 ) => {
 
-  const emailExist = await prisma.user.findUnique({ where: {email} })
+  const emailExist = await prisma.user.findUnique({ where: { email } })
   if (emailExist) {
     throw new Error("Email already registered")
   }
@@ -28,8 +30,25 @@ export const registerUser = async (
         role: true,
       },
     });
+    const accessToken = await generateAccessToken(newUser.id, newUser.role)
+    const refreshToken = await generateRefreshToken(newUser.id)
 
-    return newUser;
+    // hashed token stored on the db
+    const hashedToken = hashRefreshToken(refreshToken)
+    const { refreshExpiresAt, sessionExpiresAt } = getSessionExpiry();
+    await prisma.refreshToken.create({
+      data: {
+        userId: newUser.id,
+        tokenHash: hashedToken,
+        expiresAt: refreshExpiresAt,
+        sessionExpiresAt
+      }
+    })
+
+    return {
+      ...newUser,
+      tokens: { accessToken, refreshToken }
+    };
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -40,4 +59,125 @@ export const registerUser = async (
 
     throw error;
   }
+};
+
+export const loginUser = async (email: string, password: string) => {
+  const user = await prisma.user.findUnique({ where: { email } })
+  if (!user) {
+    throw new Error("Invalid email or password")
+  }
+
+  const isValidPassword = await verifyPassword(user.password, password)
+  if (!isValidPassword) {
+    throw new Error("Invalid email or password")
+  }
+
+  const accessToken = await generateAccessToken(user.id, user.role)
+  const refreshToken = await generateRefreshToken(user.id)
+
+  // hashed token stored on the db
+  const hashedToken = hashRefreshToken(refreshToken)
+  const { refreshExpiresAt, sessionExpiresAt } = getSessionExpiry();
+  await prisma.refreshToken.create({
+    data: {
+      userId: user.id,
+      tokenHash: hashedToken,
+      expiresAt: refreshExpiresAt,
+      sessionExpiresAt
+    }
+  })
+
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    tokens: { accessToken, refreshToken }
+  }
+}
+
+
+export const refreshUserToken = async (refreshToken: string) => {
+  // 1. Verify refresh JWT
+  const { userId } = await verifyRefreshToken(refreshToken);
+
+  // 2. Hash the presented refresh token
+  const tokenHash = hashRefreshToken(refreshToken);
+
+  // 3. Find its database session
+  const existingToken = await prisma.refreshToken.findUnique({
+    where: { tokenHash },
+  });
+
+  if (!existingToken || existingToken.userId !== userId) {
+    throw new Error("Invalid refresh token");
+  }
+
+  // 4. Check session status and expiry
+  const now = new Date();
+
+  if (
+    existingToken.revokedAt ||
+    existingToken.expiresAt <= now ||
+    existingToken.sessionExpiresAt <= now
+  ) {
+    throw new Error("Refresh session expired or revoked");
+  }
+
+  // 5. Get current user and role
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      role: true,
+    },
+  });
+
+  if (!user) {
+    throw new Error("User not found");
+  }
+
+  // 6. Generate replacement tokens
+  const newAccessToken = await generateAccessToken(user.id, user.role);
+  const newRefreshToken = await generateRefreshToken(user.id);
+
+  const newTokenHash = hashRefreshToken(newRefreshToken);
+
+  const newRefreshExpiresAt = new Date(
+    Math.min(
+      now.getTime() + 7 * 24 * 60 * 60 * 1000,
+      existingToken.sessionExpiresAt.getTime()
+    )
+  );
+
+  // 7. Rotate tokens atomically
+  await prisma.$transaction(async (tx) => {
+    const updated = await tx.refreshToken.updateMany({
+      where: {
+        id: existingToken.id,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: now,
+      },
+    });
+
+    if (updated.count !== 1) {
+      throw new Error("Refresh token already used");
+    }
+
+    await tx.refreshToken.create({
+      data: {
+        userId: user.id,
+        tokenHash: newTokenHash,
+        expiresAt: newRefreshExpiresAt,
+        sessionExpiresAt: existingToken.sessionExpiresAt,
+      },
+    });
+  });
+
+  return {
+    accessToken: newAccessToken,
+    refreshToken: newRefreshToken,
+  };
 };
