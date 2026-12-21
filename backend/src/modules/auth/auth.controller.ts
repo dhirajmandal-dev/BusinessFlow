@@ -1,8 +1,8 @@
-import { Request, Response } from "express";
+import { Request, Response, NextFunction } from "express";
 import { loginUser, logoutUser, refreshUserToken, registerUser } from "./auth.service.js";
-import { sendCreatedResponse, sendConflictResponse, sendInternalErrorResponse, sendUnauthorizedResponse, sendSuccessResponse } from "../../shared/utils/response.js";
+import { sendCreatedResponse, sendSuccessResponse } from "../../shared/utils/response.js";
 
-export const register = async (req: Request, res: Response) => {
+export const register = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { name, email, password } = req.body;
         const newUser = await registerUser(name, email, password)
@@ -12,20 +12,11 @@ export const register = async (req: Request, res: Response) => {
             newUser
         )
     } catch (error) {
-        if (error instanceof Error &&
-            error.message === "Email already registered"
-        ) {
-            return sendConflictResponse(res, error.message)
-        }
-
-        return sendInternalErrorResponse(
-            res,
-            "Internal server error"
-        )
+        next(error)
     }
 }
 
-export const login = async (req: Request, res: Response) => {
+export const login = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { email, password } = req.body
         const user = await loginUser(email, password)
@@ -36,13 +27,7 @@ export const login = async (req: Request, res: Response) => {
         )
 
     } catch (error) {
-        if (error instanceof Error &&
-            error.message === "Invalid email or password") {
-            return sendUnauthorizedResponse(res, error.message)
-        }
-        return sendInternalErrorResponse(
-            res,
-            "Internal server error")
+        next(error)
     }
 }
 
@@ -51,13 +36,14 @@ export const getProfile = async (
     res: Response
 ) => {
     const user = res.locals.user
-
+console.log(user);
     return sendSuccessResponse(res, "Profile fetched successfully", user)
 }
 
 export const refresh = async (
     req: Request,
-    res: Response
+    res: Response,
+    next: NextFunction
 ) => {
     try {
         const result = await refreshUserToken(req.body.refreshToken);
@@ -69,21 +55,11 @@ export const refresh = async (
         );
 
     } catch (error) {
-        if (error instanceof Error) {
-            return sendUnauthorizedResponse(
-                res,
-                error.message
-            );
-        }
-
-        return sendInternalErrorResponse(
-            res,
-            "Something went wrong"
-        );
+        next(error)
     }
 };
 
-export const logout = async (req: Request, res: Response) => {
+export const logout = async (req: Request, res: Response, next: NextFunction) => {
     try {
         await logoutUser(req.body.refreshToken);
 
@@ -93,16 +69,6 @@ export const logout = async (req: Request, res: Response) => {
             null,
         );
     } catch (error) {
-        if (error instanceof Error) {
-            return sendUnauthorizedResponse(
-                res,
-                error.message
-            );
-        }
-
-        return sendInternalErrorResponse(
-            res,
-            "Something went wrong"
-        );
+        next(error)
     }
 }

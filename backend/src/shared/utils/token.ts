@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { createHash } from "node:crypto";
+import { AppError } from "./app-error.js";
 
 export const generateAccessToken = async (
     userId: string,
@@ -69,27 +70,42 @@ export const verifyAccessToken = async (token: string) => {
     if (!secret) {
         throw new Error("JWT_ACCESS_SECRET is not configured");
     }
+
     const secretKey = new TextEncoder().encode(
         secret,
     )
-    const { payload } = await jwtVerify(token, secretKey, {
-        algorithms: ["HS256"],
-        issuer: "BusinessFlow",
-        audience: "BusinessFlow-API"
-    })
+
+    let payload;
+
+    try {
+        const result = await jwtVerify(token, secretKey, {
+            algorithms: ["HS256"],
+            issuer: "BusinessFlow",
+            audience: "BusinessFlow-API",
+        });
+
+        payload = result.payload;
+
+    } catch {
+        throw new AppError(401, "Invalid or expired access token");
+    }
+
     if (
         payload.tokenType !== "access" ||
         !payload.sub ||
         typeof payload.role !== "string"
     ) {
-        throw new Error("Invalid access token");
+        throw new AppError(401, "Invalid access token");
     }
 
+    
     return {
         userId: payload.sub,
-        role: payload.role,
+        role: payload.role
     };
+
 }
+
 
 
 export const verifyRefreshToken = async (token: string) => {
@@ -101,20 +117,29 @@ export const verifyRefreshToken = async (token: string) => {
 
     const secretKey = new TextEncoder().encode(secret);
 
-    const { payload } = await jwtVerify(token, secretKey, {
-        algorithms: ["HS256"],
-        issuer: "BusinessFlow",
-        audience: "BusinessFlow-API",
-    });
+    try {
+        const { payload } = await jwtVerify(token, secretKey, {
+            algorithms: ["HS256"],
+            issuer: "BusinessFlow",
+            audience: "BusinessFlow-API",
+        });
 
-    if (
-        payload.tokenType !== "refresh" ||
-        !payload.sub
-    ) {
-        throw new Error("Invalid refresh token");
+        if (
+            payload.tokenType !== "refresh" ||
+            !payload.sub
+        ) {
+            throw new AppError(401, "Invalid refresh token");
+        }
+
+        return {
+            userId: payload.sub,
+        };
+
+    } catch (error) {
+        if (error instanceof AppError) {
+            throw error;
+        }
+
+        throw new AppError(401, "Invalid or expired refresh token");
     }
-
-    return {
-        userId: payload.sub,
-    };
 };

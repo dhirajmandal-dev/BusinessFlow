@@ -1,5 +1,6 @@
 import express from 'express'
 import apiRouter from "./routes/index.js"
+import { error } from './shared/middleware/error.middleware.js';
 
 const app = express()
 
@@ -17,5 +18,7 @@ app.get("/health", (req, res) => {
     message: "BusinessFlow API is healthy",
   });
 });
+
+app.use(error)
 
 export default app

@@ -58,6 +58,19 @@ export const sendInternalErrorResponse = (res: Response, message: string, errors
     return res.status(500).json({ success: false, message, errors })
 }
 
+export const sendErrorResponse = (
+    res: Response,
+    statusCode: number,
+    message: string,
+    errors: unknown | null = null
+) => {
+    return res.status(statusCode).json({
+        success: false,
+        message,
+        errors
+    });
+};
+
 
 // learning notes
 /**
