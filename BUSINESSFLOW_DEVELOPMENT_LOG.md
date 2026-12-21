@@ -155,6 +155,39 @@ Old refresh tokens are rejected when reused.
 **Security note:**
 Revoking a refresh token does not immediately invalidate an already-issued access token. Under the current stateless authentication middleware, the access token remains usable until its 15-minute expiry.
 
+### Centralized error handling
+
+Implemented centralized error handling to maintain consistent API error responses.
+
+**Components:**
+
+- `AppError`: Custom error class containing HTTP status code, error message, and optional error details.
+- `error.middleware.ts`: Global Express error-handling middleware.
+- `response.ts`: Provides a standardized error response structure.
+
+**Implementation flow:**
+
+1. Errors are passed from controllers or middleware using `next(error)`.
+2. Global error middleware receives the error.
+3. If the error is an `AppError`, its status code, message, and details are returned.
+4. Unexpected errors return HTTP 500 with a generic message.
+5. Zod validation errors are converted into `AppError` responses.
+
+**Standard error response:**
+
+```json
+{
+  "success": false,
+  "message": "Validation failed",
+  "errors": [
+    {
+      "field": "email",
+      "message": "Invalid email"
+    }
+  ]
+}
+```
+
 ## 4. Important Utilities and Dependencies
 
 | Utility       | Responsibility                                         |
@@ -163,6 +196,7 @@ Revoking a refresh token does not immediately invalidate an already-issued acces
 | `token.ts`    | JWT generation, verification and refresh-token hashing |
 | `session.ts`  | Session and refresh-token expiry calculations          |
 | `response.ts` | Consistent API response structures                     |
+| `app-error.ts` | Custom application error class with HTTP status and error details |
 
 ## 5. Database
 
@@ -185,7 +219,6 @@ The raw refresh token is not stored in PostgreSQL.
 
 ## 6. Remaining Authentication Work
 
-- Improve centralized error handling.
 - Add automated authentication tests.
 - Review refresh-token reuse and session security.
 - Implement role-based authorization.

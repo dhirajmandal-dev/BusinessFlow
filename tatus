@@ -1,0 +1,105 @@
+[1mdiff --git a/backend/src/app.ts b/backend/src/app.ts[m
+[1mindex e485996..86ceca3 100644[m
+[1m--- a/backend/src/app.ts[m
+[1m+++ b/backend/src/app.ts[m
+[36m@@ -1,5 +1,6 @@[m
+ import express from 'express'[m
+ import apiRouter from "./routes/index.js"[m
+[32m+[m[32mimport { error } from './shared/middleware/error.middleware.js';[m
+ [m
+ const app = express()[m
+ [m
+[36m@@ -18,4 +19,6 @@[m [mapp.get("/health", (req, res) => {[m
+   });[m
+ });[m
+ [m
+[32m+[m[32mapp.use(error)[m
+[32m+[m
+ export default app[m
+\ No newline at end of file[m
+[1mdiff --git a/backend/src/modules/auth/auth.controller.ts b/backend/src/modules/auth/auth.controller.ts[m
+[1mindex bb68a6a..621569f 100644[m
+[1m--- a/backend/src/modules/auth/auth.controller.ts[m
+[1m+++ b/backend/src/modules/auth/auth.controller.ts[m
+[36m@@ -1,8 +1,8 @@[m
+[31m-import { Request, Response } from "express";[m
+[32m+[m[32mimport { Request, Response, NextFunction } from "express";[m
+ import { loginUser, logoutUser, refreshUserToken, registerUser } from "./auth.service.js";[m
+[31m-import { sendCreatedResponse, sendConflictResponse, sendInternalErrorResponse, sendUnauthorizedResponse, sendSuccessResponse } from "../../shared/utils/response.js";[m
+[32m+[m[32mimport { sendCreatedResponse, sendSuccessResponse } from "../../shared/utils/response.js";[m
+ [m
+[31m-export const register = async (req: Request, res: Response) => {[m
+[32m+[m[32mexport const register = async (req: Request, res: Response, next: NextFunction) => {[m
+     try {[m
+         const { name, email, password } = req.body;[m
+         const newUser = await registerUser(name, email, password)[m
+[36m@@ -12,20 +12,11 @@[m [mexport const register = async (req: Request, res: Response) => {[m
+             newUser[m
+         )[m
+     } catch (error) {[m
+[31m-        if (error instanceof Error &&[m
+[31m-            error.message === "Email already registered"[m
+[31m-        ) {[m
+[31m-            return sendConflictResponse(res, error.message)[m
+[31m-        }[m
+[31m-[m
+[31m-        return sendInternalErrorResponse([m
+[31m-            res,[m
+[31m-            "Internal server error"[m
+[31m-        )[m
+[32m+[m[32m        next(error)[m
+     }[m
+ }[m
+ [m
+[31m-export const login = async (req: Request, res: Response) => {[m
+[32m+[m[32mexport const login = async (req: Request, res: Response, next: NextFunction) => {[m
+     try {[m
+         const { email, password } = req.body[m
+         const user = await loginUser(email, password)[m
+[36m@@ -36,13 +27,7 @@[m [mexport const login = async (req: Request, res: Response) => {[m
+         )[m
+ [m
+     } catch (error) {[m
+[31m-        if (error instanceof Error &&[m
+[31m-            error.message === "Invalid email or password") {[m
+[31m-            return sendUnauthorizedResponse(res, error.message)[m
+[31m-        }[m
+[31m-        return sendInternalErrorResponse([m
+[31m-            res,[m
+[31m-            "Internal server error")[m
+[32m+[m[32m        next(error)[m
+     }[m
+ }[m
+ [m
+[36m@@ -51,13 +36,14 @@[m [mexport const getProfile = async ([m
+     res: Response[m
+ ) => {[m
+     const user = res.locals.user[m
+[31m-[m
+[32m+[m[32mconsole.log(user);[m
+     return sendSuccessResponse(res, "Profile fetched successfully", user)[m
+ }[m
+ [m
+ export const refresh = async ([m
+     req: Request,[m
+[31m-    res: Response[m
+[32m+[m[32m    res: Response,[m
+[32m+[m[32m    next: NextFunction[m
+ ) => {[m
+     try {[m
+         const result = await refreshUserToken(req.body.refreshToken);[m
+[36m@@ -69,21 +55,11 @@[m [mexport const refresh = async ([m
+         );[m
+ [m
+     } catch (error) {[m
+[31m-        if (error instanceof Error) {[m
+[31m-            return sendUnauthorizedResponse([m
+[31m-                res,[m
+[31m-                error.message[m
+[31m-            );[m
+[31m-        }[m
+[31m-[m
+[31m-        return sendInternalErrorResponse([m
+[31m-            res,[m
+[31m-            "Something went wrong"[m
+[31m-     
