@@ -5,6 +5,7 @@ import { hashPassword, verifyPassword } from "../../shared/utils/password.js";
 import { generateAccessToken, generateRefreshToken, hashRefreshToken, verifyRefreshToken } from "../../shared/utils/token.js";
 import { AppError } from "../../shared/utils/app-error.js";
 
+
 export const registerUser = async (
   name: string,
   email: string,
@@ -12,7 +13,7 @@ export const registerUser = async (
 ) => {
 
   const emailExist = await prisma.user.findUnique({ where: { email } })
-  
+
   if (emailExist) {
     throw new AppError(409, "Email already registered")
   }
@@ -22,22 +23,31 @@ export const registerUser = async (
 
   try {
     const result = await prisma.$transaction(async (tx) => {
-      
+
       const newUser = await tx.user.create({
         data: {
           name,
           email,
           password: hashedPassword,
+          role: {
+            connect: {
+              name: "USER"
+            }
+          }
         },
         select: {
           id: true,
           name: true,
           email: true,
-          role: true,
+          role: {
+            select: {
+              name: true
+            }
+          },
         },
       });
 
-      const accessToken = await generateAccessToken(newUser.id, newUser.role)
+      const accessToken = await generateAccessToken(newUser.id, newUser.role.name)
       const refreshToken = await generateRefreshToken(newUser.id)
 
       // hashed token stored on the db
@@ -53,6 +63,7 @@ export const registerUser = async (
 
       return {
         ...newUser,
+        role: newUser.role.name,
         tokens: { accessToken, refreshToken }
       };
     });
@@ -72,7 +83,16 @@ export const registerUser = async (
 };
 
 export const loginUser = async (email: string, password: string) => {
-  const user = await prisma.user.findUnique({ where: { email } })
+  const user = await prisma.user.findUnique({
+    where: { email },
+    include: {
+      role: {
+        select: {
+          name: true
+        }
+      }
+    }
+  })
   if (!user) {
     throw new AppError(401, "Invalid email or password");
   }
@@ -82,7 +102,7 @@ export const loginUser = async (email: string, password: string) => {
     throw new AppError(401, "Invalid email or password");
   }
 
-  const accessToken = await generateAccessToken(user.id, user.role)
+  const accessToken = await generateAccessToken(user.id, user.role.name)
   const refreshToken = await generateRefreshToken(user.id)
 
   // hashed token stored on the db
@@ -101,7 +121,7 @@ export const loginUser = async (email: string, password: string) => {
     id: user.id,
     name: user.name,
     email: user.email,
-    role: user.role,
+    role: user.role.name,
     tokens: { accessToken, refreshToken }
   }
 }
@@ -139,7 +159,11 @@ export const refreshUserToken = async (refreshToken: string) => {
     where: { id: userId },
     select: {
       id: true,
-      role: true,
+      role: {
+        select: {
+          name: true
+        }
+      },
     },
   });
 
@@ -148,7 +172,7 @@ export const refreshUserToken = async (refreshToken: string) => {
   }
 
   // 6. Generate replacement tokens
-  const newAccessToken = await generateAccessToken(user.id, user.role);
+  const newAccessToken = await generateAccessToken(user.id, user.role.name);
   const newRefreshToken = await generateRefreshToken(user.id);
 
   const newTokenHash = hashRefreshToken(newRefreshToken);
@@ -219,4 +243,13 @@ export const logoutUser = async (refreshToken: string) => {
   })
 
 
+}
+
+
+export const countUsersByRole = async (roleId: string) => {
+  return prisma.user.count({
+    where: {
+      roleId
+    }
+  })
 }

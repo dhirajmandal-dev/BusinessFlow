@@ -12,9 +12,14 @@ datasource db {
   provider = "postgresql"
 }
 
-enum UserRole {
-  USER
-  ADMIN
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  users       User[]//one-to-many relation.
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 model User {
@@ -23,7 +28,8 @@ model User {
   email         String         @unique
   password      String
   phone         String?
-  role          UserRole       @default(USER)
+  roleId        String
+  role          Role          @relation(fields: [roleId], references: [id])
   refreshTokens RefreshToken[] //one-to-many relation.
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
