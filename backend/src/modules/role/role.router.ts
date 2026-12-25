@@ -19,12 +19,14 @@ import {
 } from "./role.validation.js";
 
 import { authentication } from "../../shared/middleware/auth.middleware.js";
+import { authorize } from "../../shared/middleware/authorization.middleware.js";
 
 const roleRouter = Router();
 
 roleRouter.post(
     "/",
     authentication,
+    authorize("role:create"),
     validate(createRoleSchema),
     createRoleController
 );
@@ -32,12 +34,14 @@ roleRouter.post(
 roleRouter.get(
     "/",
     authentication,
+    authorize("role:read"),
     getAllRolesController
 );
 
 roleRouter.get(
     "/:id",
     authentication,
+    authorize("role:read"),
     validate(roleIdSchema, "params"),
     getRoleByIdController
 );
@@ -45,6 +49,7 @@ roleRouter.get(
 roleRouter.patch(
     "/:id",
     authentication,
+    authorize("role:update"),
     validate(roleIdSchema, "params"),
     validate(updateRoleSchema),
     updateRoleController
@@ -53,6 +58,7 @@ roleRouter.patch(
 roleRouter.delete(
     "/:id",
     authentication,
+    authorize("role:delete"),
     validate(roleIdSchema, "params"),
     deleteRoleController
 );
@@ -60,6 +66,7 @@ roleRouter.delete(
 roleRouter.put(
     "/:id/permissions",
     authentication,
+    authorize("role:update"),
     validate(roleIdSchema, "params"),
     validate(assignPermissionsSchema),
     assignPermissionsController

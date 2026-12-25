@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { loginUser, logoutUser, refreshUserToken, registerUser } from "./auth.service.js";
 import { sendCreatedResponse, sendSuccessResponse } from "../../shared/utils/response.js";
+import { getAuthUser } from "../../shared/utils/get-auth-user.js";
 
 export const register = async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -35,8 +36,7 @@ export const getProfile = async (
     req: Request,
     res: Response
 ) => {
-    const user = res.locals.user
-console.log(user);
+    const user = getAuthUser(res);
     return sendSuccessResponse(res, "Profile fetched successfully", user)
 }
 
