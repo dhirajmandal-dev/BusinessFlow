@@ -1,26 +1,39 @@
 import type { Request, Response, NextFunction } from "express";
 import type { ZodType } from "zod";
-import { sendBadRequestResponse } from "../utils/response.js";
 import { AppError } from "../utils/app-error.js";
 
-export const validate = (schema: ZodType) => {
+type ValidationSource = "body" | "params";
+
+export const validate = (
+    schema: ZodType,
+    source: ValidationSource = "body"
+) => {
     return (req: Request, res: Response, next: NextFunction) => {
-        const result = schema.safeParse(req.body)
+
+        const data = source === "body"
+            ? req.body
+            : req.params;
+
+        const result = schema.safeParse(data);
+
         if (!result.success) {
             const errors = result.error.issues.map((issue) => ({
                 field: issue.path.join("."),
                 message: issue.message
-            }))
+            }));
+
             return next(
-                new AppError(400, "Validation failed",errors)
-            )
+                new AppError(400, "Validation failed", errors)
+            );
         }
 
-        req.body = result.data
-        next()
-    }
-}
+        if (source === "body") {
+            req.body = result.data;
+        }
 
+        next();
+    };
+};
 
 
 /**

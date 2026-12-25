@@ -1,17 +1,68 @@
 import { Router } from "express";
-import { createRoleController, deleteRoleController, getAllRolesController, getRoleByIdController, updateRoleController } from "./role.controller.js";
+
+import {
+    assignPermissionsController,
+    createRoleController,
+    deleteRoleController,
+    getAllRolesController,
+    getRoleByIdController,
+    updateRoleController
+} from "./role.controller.js";
+
 import { validate } from "../../shared/middleware/validate.js";
-import { createRoleSchema, updateRoleSchema } from "./role.validation.js";
+
+import {
+    createRoleSchema,
+    updateRoleSchema,
+    roleIdSchema,
+    assignPermissionsSchema
+} from "./role.validation.js";
+
 import { authentication } from "../../shared/middleware/auth.middleware.js";
 
-const router = Router()
+const roleRouter = Router();
 
-router.post("/",authentication,validate(createRoleSchema),createRoleController)
-router.get("/",authentication,getAllRolesController)
-router.get("/:id",authentication,getRoleByIdController)
-router.patch("/:id",authentication,validate(updateRoleSchema),updateRoleController)
-router.delete("/:id",authentication,deleteRoleController)
+roleRouter.post(
+    "/",
+    authentication,
+    validate(createRoleSchema),
+    createRoleController
+);
 
+roleRouter.get(
+    "/",
+    authentication,
+    getAllRolesController
+);
 
+roleRouter.get(
+    "/:id",
+    authentication,
+    validate(roleIdSchema, "params"),
+    getRoleByIdController
+);
 
-export default router
+roleRouter.patch(
+    "/:id",
+    authentication,
+    validate(roleIdSchema, "params"),
+    validate(updateRoleSchema),
+    updateRoleController
+);
+
+roleRouter.delete(
+    "/:id",
+    authentication,
+    validate(roleIdSchema, "params"),
+    deleteRoleController
+);
+
+roleRouter.put(
+    "/:id/permissions",
+    authentication,
+    validate(roleIdSchema, "params"),
+    validate(assignPermissionsSchema),
+    assignPermissionsController
+);
+
+export default roleRouter;

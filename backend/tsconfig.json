@@ -7,9 +7,14 @@
     "outDir": "./dist",
     "strict": true,
     "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    "types": ["node"]
   },
-   "include": ["src/**/*.ts", "generated/**/*.ts"],
-  "exclude": ["node_modules", "dist", "prisma"]
-
+  "include": [
+    "src/**/*.ts",
+    "generated/**/*.ts",
+    "prisma7.config.ts",
+    "prisma/**/*.ts"
+  ],
+  "exclude": ["node_modules", "dist", ]
 }
