@@ -313,3 +313,10 @@ export const deleteUser = async (userId: string) => {
     }
 };
 
+export const countUsersByRole = async (roleId: string) => {
+    return prisma.user.count({
+        where: {
+            roleId
+        }
+    })
+}

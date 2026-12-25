@@ -245,11 +245,3 @@ export const logoutUser = async (refreshToken: string) => {
 
 }
 
-
-export const countUsersByRole = async (roleId: string) => {
-  return prisma.user.count({
-    where: {
-      roleId
-    }
-  })
-}
